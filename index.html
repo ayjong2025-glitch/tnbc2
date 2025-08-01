@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>化療與免疫療法副作用互動指南</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Harmony -->
+    <!-- Application Structure Plan: The application uses a task-oriented dashboard structure. The user first selects a treatment type (Chemotherapy/Immunotherapy), which is the primary decision point. This action dynamically loads a dedicated view for that treatment. This view is organized into thematic, expandable sections: 1) Core Mechanism, 2) Interactive Common Side Effects (using a clickable body system map), 3) Holistic Management Strategies (tabbed for home care, medical support), and 4) a high-visibility Emergency Red Flags section. This non-linear structure was chosen because it mirrors a user's need-based query (e.g., "How do I manage nausea from chemo?") rather than forcing them through a linear document, thus improving usability and reducing cognitive load for an already stressed audience. -->
+    <!-- Visualization & Content Choices: 1. Report Info: Side effect onset patterns. Goal: Compare. Viz: Interactive timeline chart (Chart.js). Interaction: Toggle buttons for Chemo/Immuno. Justification: Visually demonstrates the crucial difference between predictable (Chemo) and delayed/variable (Immuno) side effects. 2. Report Info: Lists of side effects. Goal: Organize/Inform. Viz: Interactive accordion cards for each body system. Interaction: Click to expand/collapse. Justification: Prevents information overload by allowing users to drill down into relevant content, making it more approachable than long tables. 3. Report Info: Emergency symptoms. Goal: Warn. Viz: High-contrast list with icons. Interaction: None. Justification: Ensures critical, life-saving information is immediately scannable and distinct. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 40vh;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-in-out;
+        }
+        .accordion-content.open {
+            max-height: 2000px;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .tab-btn.active {
+            border-color: #3b82f6;
+            color: #3b82f6;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800">
+
+    <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-blue-900 mb-2">化療與免疫療法副作用互動指南</h1>
+            <p class="text-stone-600">一份幫助您與家人了解並管理治療副作用的數位工具</p>
+        </header>
+
+        <div class="bg-white p-6 rounded-2xl shadow-lg mb-8">
+            <h2 class="text-xl font-bold text-center text-blue-800 mb-4">首先，請選擇您正在或即將接受的治療方式：</h2>
+            <div class="flex justify-center gap-4">
+                <button id="chemo-btn" class="w-full md:w-auto text-lg font-bold bg-blue-500 hover:bg-blue-600 text-white py-3 px-8 rounded-full transition-all duration-300 shadow-md">化學療法</button>
+                <button id="immuno-btn" class="w-full md:w-auto text-lg font-bold bg-green-500 hover:bg-green-600 text-white py-3 px-8 rounded-full transition-all duration-300 shadow-md">免疫療法</button>
+            </div>
+        </div>
+        
+        <main id="content-area" class="space-y-8">
+             <div id="welcome-message" class="text-center p-8 bg-white rounded-2xl shadow-lg">
+                <h2 class="text-2xl font-bold text-blue-800 mb-4">歡迎使用本指南</h2>
+                <p class="text-stone-600 max-w-2xl mx-auto">癌症治療是一段充滿挑戰的旅程。了解並管理治療可能帶來的副作用，是提升生活品質、順利完成治療的關鍵一步。本工具旨在提供清晰、易懂的資訊，幫助您更有信心地應對挑戰。請從上方選擇您的治療方式，開始探索。</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const chemoBtn = document.getElementById('chemo-btn');
+        const immunoBtn = document.getElementById('immuno-btn');
+        const contentArea = document.getElementById('content-area');
+
+        const data = {
+            chemo: {
+                title: "化學療法",
+                themeColor: "blue",
+                coreMechanism: {
+                    title: "核心機制：為什麼化療會產生副作用？",
+                    text: "化學療法的作用是攻擊體內快速分裂的細胞，以殺死癌細胞。然而，這種攻擊不具專一性，因此體內其他正常的快速分裂細胞，如骨髓細胞（製造血球）、消化道黏膜細胞和毛囊細胞等，也會受到影響，進而產生一系列副作用。理解這一點有助於我們認識到，這些副作用是治療過程的必然部分，而非個人體質問題。"
+                },
+                sideEffects: [
+                    { icon: '🦴', system: '骨髓功能抑制', details: '這是化療最常見且重要的副作用之一，會導致血球數量下降。', effects: [
+                        { name: '白血球低下', symptoms: '易感染、發燒。通常在化療後7-10天降至最低點，約2週後恢復。', management: '勤洗手、避免接觸病人、避免生食。' },
+                        { name: '紅血球低下 (貧血)', symptoms: '疲倦、頭暈、呼吸急促。', management: '充分休息，補充鐵質與營養。' },
+                        { name: '血小板低下', symptoms: '易出血、皮膚紫斑、牙齦出血。', management: '避免碰撞，使用軟毛牙刷。' }
+                    ]},
+                    { icon: '🤢', system: '腸胃道反應', details: '化療藥物會刺激中樞神經和腸胃道黏膜。', effects: [
+                        { name: '噁心嘔吐', symptoms: '急性（24小時內）、延遲性（24小時後）或預期性嘔吐。', management: '少量多餐、避免油膩刺激食物、服用止吐藥。' },
+                        { name: '腹瀉', symptoms: '腹瀉、腹痛。', management: '補充水分電解質、採清淡飲食。' },
+                        { name: '便秘', symptoms: '排便困難、腹脹。', management: '多喝水、攝取高纖食物、適度運動。' }
+                    ]},
+                    { icon: '😴', system: '疲倦與無力', details: '這是癌症與治療最常見的副作用，可能持續數月甚至數年。', effects: [
+                        { name: '嚴重疲倦', symptoms: '精神不濟、活動力下降。', management: '短暫小睡、適度運動如散步、規劃活動。' }
+                    ]},
+                    { icon: '👄', system: '口腔黏膜破損', details: '化療可能導致口腔、咽喉黏膜受損。', effects: [
+                        { name: '口腔疼痛', symptoms: '吞嚥困難、口瘡。', management: '使用軟毛牙刷、鹽水漱口、吃軟質食物。' }
+                    ]},
+                    { icon: '🧠', system: '認知功能改變 (化療腦)', details: '部分患者可能出現記憶力、注意力下降的問題。', effects: [
+                        { name: '思緒混亂', symptoms: '記憶力變差、難以專心。', management: '保持活躍、規律作息、記錄重要事項。' }
+                    ]},
+                    { icon: '✋', system: '周邊神經病變', details: '少數藥物在多次施打後，可能出現手腳麻木感。', effects: [
+                        { name: '手腳麻木', symptoms: '刺痛感、疼痛、感覺遲鈍。', management: '注意保暖、避免受傷、適度運動。' }
+                    ]}
+                ],
+                management: {
+                    homeCare: [
+                        { title: '飲食建議', content: '採取少量多餐、高蛋白、高熱量飲食。避免刺激性、油膩食物。口腔有金屬味時可使用塑膠餐具或含無糖薄荷糖。' },
+                        { title: '口腔護理', content: '每天用軟毛牙刷輕柔刷牙3-4次，使用鹽水或小蘇打水漱口，保持口腔濕潤。' },
+                        { title: '皮膚護理', content: '使用溫和無香料的肥皂和乳液，外出加強防曬。' },
+                        { title: '預防感染', content: '白血球低下期間，勤洗手，避免出入公共場合，不吃生食。' }
+                    ],
+                    medicalSupport: [
+                        { title: '止吐藥', content: '有效預防及緩解噁心嘔吐。' },
+                        { title: '造血生長因子 (G-CSF)', content: '用於治療白血球低下，降低感染風險。' },
+                        { title: '止痛藥/止瀉藥', content: '依症狀由醫師開立，緩解疼痛或腹瀉。' }
+                    ],
+                    complementary: [
+                        { title: '身心療法', content: '如冥想、瑜伽、音樂療法，有助於減輕壓力與焦慮。' },
+                        { title: '身體療法', content: '如針灸、按摩，可幫助緩解疲倦、噁心、疼痛。' },
+                        { title: '重要提醒', content: '在嘗試任何輔助療法（尤其是草藥或補充劑）前，務必與您的醫療團隊討論，以免影響正規治療效果。' }
+                    ]
+                }
+            },
+            immuno: {
+                title: "免疫療法",
+                themeColor: "green",
+                coreMechanism: {
+                    title: "核心機制：為什麼免疫療法會產生副作用？",
+                    text: "免疫療法是透過活化自身的免疫系統來攻擊癌細胞。但有時，被活化的免疫系統會「失準」，錯誤地攻擊體內正常的組織，引發一系列被稱為「免疫相關不良事件」(irAEs) 的副作用。這些副作用的本質是免疫失調，表現類似自體免疫疾病，如皮疹、腸炎、肝炎、內分泌失調等。"
+                },
+                sideEffects: [
+                    { icon: ' kulit', system: '皮膚反應', details: '最常見的副作用，因免疫系統攻擊皮膚細胞。', effects: [
+                        { name: '皮疹、搔癢', symptoms: '紅斑、搔癢，部分可能出現皮膚色素減少（白斑）。', management: '保持皮膚保濕、使用溫和清潔劑、依醫囑使用藥膏。' }
+                    ]},
+                    { icon: '🤒', system: '類流感症狀', details: '免疫系統被活化時的全身性反應。', effects: [
+                        { name: '發燒、疲倦', symptoms: '發燒、畏寒、肌肉痠痛。', management: '充分休息、補充水分、依醫囑使用退燒藥。' }
+                    ]},
+                    { icon: '💨', system: '腸胃道問題', details: '免疫系統攻擊腸道黏膜，導致發炎。', effects: [
+                        { name: '腹瀉、結腸炎', symptoms: '腹痛、排便次數增加、血便或黑便。', management: '補充水分，避免高纖及刺激性食物，嚴重時需藥物治療。' }
+                    ]},
+                    { icon: '⚖️', system: '內分泌失調', details: '免疫系統攻擊內分泌腺體，如甲狀腺、腎上腺等。', effects: [
+                        { name: '甲狀腺功能異常', symptoms: '疲勞、體重增減、畏寒。', management: '需抽血監測，並依醫囑補充荷爾蒙。' },
+                        { name: '第一型糖尿病', symptoms: '口乾舌燥、多尿、多飲、體重減輕。', management: '需監測血糖並可能需胰島素治療。' }
+                    ]},
+                    { icon: '🫁', system: '呼吸系統問題', details: '免疫系統攻擊肺部，可能引發間質性肺病。', effects: [
+                        { name: '肺炎', symptoms: '咳嗽、呼吸困難、喘不過氣。', management: '這是嚴重警訊，需立即就醫。' }
+                    ]},
+                    { icon: '🧠', system: '神經系統問題', details: '較罕見但可能很嚴重，因免疫系統攻擊神經。', effects: [
+                        { name: '腦炎、神經病變', symptoms: '頭痛、意識模糊、手腳麻木無力。', management: '這是嚴重警訊，需立即就醫。' }
+                    ]}
+                ],
+                management: {
+                    homeCare: [
+                        { title: '症狀監測', content: '密切注意任何新的或惡化的症狀，即使在治療結束後也要保持警惕，因為副作用可能延遲出現。' },
+                        { title: '皮膚護理', content: '溫和清潔與保濕，嚴格防曬，避免抓撓皮疹處。' },
+                        { title: '飲食注意', content: '腹瀉時採清淡飲食，補充水分與電解質。' }
+                    ],
+                    medicalSupport: [
+                        { title: '類固醇', content: '是處理大多數免疫相關不良事件(irAEs)的主要藥物，能有效抑制過度的免疫反應。' },
+                        { title: '其他免疫抑制劑', content: '對於類固醇治療無效的嚴重副作用，醫師可能會使用更強效的免疫抑制劑。' }
+                    ],
+                    complementary: [
+                        { title: '身心放鬆', content: '瑜伽、冥想等有助於應對治療帶來的壓力。' },
+                        { title: '重要提醒', content: '在嘗試任何輔助療法前，務必與您的醫療團隊討論。免疫療法期間的身體狀況特殊，切勿自行使用未經證實的療法。' }
+                    ]
+                }
+            },
+            redFlags: {
+                title: "🔴 緊急警示：出現以下症狀請立即就醫",
+                text: "雖然多數副作用可以管理，但有些症狀可能預示著危及生命的併發症。及時處理至關重要。它們是身體發出的『紅旗』警示，延誤就醫可能導致嚴重後果。",
+                symptoms: [
+                    { icon: '🌡️', name: '發燒', description: '口溫超過38.3℃，或持續一小時超過38℃。可能是嚴重感染的跡象。' },
+                    { icon: '😮‍💨', name: '呼吸困難或胸痛', description: '任何程度的喘不過氣、胸痛，可能是嚴重肺部或心臟問題。' },
+                    { icon: '🩸', name: '異常出血或瘀傷', description: '持續流鼻血、牙齦出血、血尿/血便、不明大片瘀青，可能代表血小板嚴重低下。' },
+                    { icon: '🤮', name: '無法控制的噁心嘔吐或嚴重腹瀉', description: '止吐/止瀉藥無效，導致無法進食飲水，或出現脫水跡象、血便。' },
+                    { icon: '🤕', name: '嚴重頭痛或精神狀態改變', description: '無法忍受的頭痛、意識混亂、癲癇發作，可能是神經系統併發症。' },
+                    { icon: '💧', name: '嚴重水腫或尿量顯著減少', description: '腳踝或身體其他部位嚴重腫脹，可能提示腎功能或心臟問題。' },
+                    { icon: '疹', name: '嚴重皮膚反應', description: '全身性皮疹、出現水泡、皮膚剝落，可能代表嚴重的免疫反應。' }
+                ]
+            }
+        };
+
+        let currentChart = null;
+
+        function renderContent(type) {
+            const treatmentData = data[type];
+            const color = treatmentData.themeColor;
+            
+            contentArea.innerHTML = `
+                <div class="bg-white p-6 rounded-2xl shadow-lg animate-fade-in">
+                    <h2 class="text-2xl md:text-3xl font-bold text-${color}-800 mb-4 border-l-4 border-${color}-500 pl-4">${treatmentData.title}副作用管理</h2>
+                </div>
+
+                <!-- Core Mechanism -->
+                <div class="bg-white p-6 rounded-2xl shadow-lg">
+                    <h3 class="text-xl font-bold text-${color}-700 mb-3">${treatmentData.coreMechanism.title}</h3>
+                    <p class="text-stone-600 leading-relaxed">${treatmentData.coreMechanism.text}</p>
+                </div>
+
+                <!-- Side Effect Onset Timeline -->
+                <div class="bg-white p-6 rounded-2xl shadow-lg">
+                    <h3 class="text-xl font-bold text-center text-gray-800 mb-4">副作用發生時間特性比較</h3>
+                    <p class="text-center text-stone-600 mb-4">化療副作用常有可預測的週期，而免疫療法副作用的發生時間則較不固定且可能延遲。點擊下方按鈕查看示意圖。</p>
+                    <div class="chart-container">
+                        <canvas id="timelineChart"></canvas>
+                    </div>
+                    <div class="flex justify-center gap-4 mt-4">
+                        <button onclick="updateChart('chemo')" class="timeline-btn bg-blue-100 text-blue-800 px-4 py-2 rounded-full transition hover:bg-blue-200">化療模式</button>
+                        <button onclick="updateChart('immuno')" class="timeline-btn bg-green-100 text-green-800 px-4 py-2 rounded-full transition hover:bg-green-200">免疫療法模式</button>
+                    </div>
+                </div>
+
+                <!-- Common Side Effects -->
+                <div class="bg-white p-6 rounded-2xl shadow-lg">
+                    <h3 class="text-xl font-bold text-${color}-700 mb-4">常見副作用與應對</h3>
+                    <p class="text-stone-600 mb-6">點擊下方的身體系統，即可展開查看相關的副作用、症狀與初步應對建議。</p>
+                    <div id="side-effects-container" class="space-y-4">
+                        ${treatmentData.sideEffects.map((se, index) => `
+                            <div class="border border-stone-200 rounded-xl">
+                                <button class="w-full flex justify-between items-center p-4 text-left accordion-toggle" data-target="accordion-${index}">
+                                    <span class="text-lg font-bold flex items-center"><span class="text-2xl mr-3">${se.icon}</span> ${se.system}</span>
+                                    <span class="text-2xl text-${color}-500 transform transition-transform duration-300 ">+</span>
+                                </button>
+                                <div id="accordion-${index}" class="accordion-content px-4 pb-4">
+                                    <p class="text-stone-600 mb-4 border-l-2 border-stone-200 pl-3">${se.details}</p>
+                                    <ul class="space-y-3">
+                                        ${se.effects.map(effect => `
+                                            <li class="p-3 bg-${color}-50 rounded-lg">
+                                                <p class="font-bold text-${color}-800">${effect.name}</p>
+                                                <p class="text-sm text-stone-700"><strong class="font-medium">症狀：</strong>${effect.symptoms}</p>
+                                                <p class="text-sm text-stone-700"><strong class="font-medium">應對：</strong>${effect.management}</p>
+                                            </li>
+                                        `).join('')}
+                                    </ul>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <!-- Management Strategies -->
+                <div class="bg-white p-6 rounded-2xl shadow-lg">
+                    <h3 class="text-xl font-bold text-${color}-700 mb-4">全方位管理策略</h3>
+                    <div class="border-b border-stone-200 mb-4">
+                        <nav class="flex -mb-px space-x-6">
+                            <button class="tab-btn py-3 px-1 border-b-2 font-medium text-lg border-transparent text-stone-500 hover:text-stone-700 hover:border-stone-300 active" data-tab="homeCare">居家照護</button>
+                            <button class="tab-btn py-3 px-1 border-b-2 font-medium text-lg border-transparent text-stone-500 hover:text-stone-700 hover:border-stone-300" data-tab="medicalSupport">藥物輔助</button>
+                            <button class="tab-btn py-3 px-1 border-b-2 font-medium text-lg border-transparent text-stone-500 hover:text-stone-700 hover:border-stone-300" data-tab="complementary">輔助療法</button>
+                        </nav>
+                    </div>
+                    <div>
+                        <div id="homeCare" class="tab-content active space-y-4">
+                           ${treatmentData.management.homeCare.map(item => `
+                                <div class="p-4 bg-stone-100 rounded-lg">
+                                    <h4 class="font-bold text-stone-800">${item.title}</h4>
+                                    <p class="text-stone-600">${item.content}</p>
+                                </div>
+                           `).join('')}
+                        </div>
+                        <div id="medicalSupport" class="tab-content space-y-4">
+                           ${treatmentData.management.medicalSupport.map(item => `
+                                <div class="p-4 bg-stone-100 rounded-lg">
+                                    <h4 class="font-bold text-stone-800">${item.title}</h4>
+                                    <p class="text-stone-600">${item.content}</p>
+                                </div>
+                           `).join('')}
+                        </div>
+                        <div id="complementary" class="tab-content space-y-4">
+                           ${treatmentData.management.complementary.map(item => `
+                                <div class="p-4 bg-stone-100 rounded-lg">
+                                    <h4 class="font-bold text-stone-800">${item.title}</h4>
+                                    <p class="text-stone-600">${item.content}</p>
+                                </div>
+                           `).join('')}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Red Flags -->
+                <div class="bg-red-50 border-l-4 border-red-500 p-6 rounded-r-lg shadow-lg">
+                    <h3 class="text-xl font-bold text-red-800 mb-3">${data.redFlags.title}</h3>
+                    <p class="text-red-700 mb-4">${data.redFlags.text}</p>
+                    <ul class="space-y-3">
+                        ${data.redFlags.symptoms.map(symptom => `
+                            <li class="flex items-start">
+                                <span class="text-2xl mr-3">${symptom.icon}</span>
+                                <div>
+                                    <p class="font-bold text-red-900">${symptom.name}</p>
+                                    <p class="text-sm text-red-800">${symptom.description}</p>
+                                </div>
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `;
+            
+            updateChart(type);
+            addEventListeners();
+        }
+
+        function addEventListeners() {
+            const accordions = document.querySelectorAll('.accordion-toggle');
+            accordions.forEach(button => {
+                button.addEventListener('click', () => {
+                    const content = document.getElementById(button.dataset.target);
+                    const icon = button.querySelector('span:last-child');
+                    
+                    if (content.classList.contains('open')) {
+                        content.classList.remove('open');
+                        icon.style.transform = 'rotate(0deg)';
+                    } else {
+                        accordions.forEach(b => {
+                            document.getElementById(b.dataset.target).classList.remove('open');
+                            b.querySelector('span:last-child').style.transform = 'rotate(0deg)';
+                        });
+                        content.classList.add('open');
+                        icon.style.transform = 'rotate(45deg)';
+                    }
+                });
+            });
+
+            const tabs = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    tabs.forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+
+                    tabContents.forEach(content => {
+                        content.classList.remove('active');
+                    });
+                    document.getElementById(tab.dataset.tab).classList.add('active');
+                });
+            });
+        }
+        
+        function updateChart(type) {
+            const timelineBtns = document.querySelectorAll('.timeline-btn');
+            timelineBtns.forEach(btn => {
+                btn.classList.remove('bg-blue-500', 'text-white', 'bg-green-500');
+                if ((type === 'chemo' && btn.textContent.includes('化療')) || (type === 'immuno' && btn.textContent.includes('免疫'))) {
+                    btn.classList.add(`bg-${type === 'chemo' ? 'blue' : 'green'}-500`, 'text-white');
+                }
+            });
+
+            const ctx = document.getElementById('timelineChart').getContext('2d');
+            const chartData = {
+                labels: ['治療初期 (1-2週)', '治療中期 (3-12週)', '治療後期 (>3個月)', '治療結束後'],
+                datasets: []
+            };
+
+            if (type === 'chemo') {
+                chartData.datasets.push({
+                    label: '化療副作用發生率',
+                    data: [8, 9, 5, 2],
+                    backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                    borderColor: 'rgba(59, 130, 246, 1)',
+                    borderWidth: 2,
+                    tension: 0.4
+                });
+            } else if (type === 'immuno') {
+                chartData.datasets.push({
+                    label: '免疫療法副作用發生率',
+                    data: [3, 7, 8, 6],
+                    backgroundColor: 'rgba(16, 185, 129, 0.5)',
+                    borderColor: 'rgba(16, 185, 129, 1)',
+                    borderWidth: 2,
+                    tension: 0.4
+                });
+            }
+
+            if (currentChart) {
+                currentChart.destroy();
+            }
+
+            currentChart = new Chart(ctx, {
+                type: 'line',
+                data: chartData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: '副作用發生機率 (示意)' }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: true },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.dataset.label.includes('化療')) {
+                                        label += '副作用常在此期間達到高峰 (如白血球低下)。';
+                                    } else {
+                                        label += '副作用可能在此期間首次出現或加劇，且可能延遲發生。';
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        chemoBtn.addEventListener('click', () => renderContent('chemo'));
+        immunoBtn.addEventListener('click', () => renderContent('immuno'));
+    </script>
+</body>
+</html>
